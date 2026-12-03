@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock
 
 import requests
@@ -56,14 +57,15 @@ class SteamProviderTests(unittest.TestCase):
         session = Mock()
         response = session.get.return_value
         response.raise_for_status.return_value = None
-        response.text = '<div class="new-layout">SPECIAL PROMOTION! Offer ends 15 January</div>'
-        with patch("steam.datetime") as mock_datetime:
-            mock_datetime.now.return_value = steam.datetime(2026, 1, 1, tzinfo=steam.timezone.utc)
-            mock_datetime.strptime = datetime.strptime
-            mock_datetime.side_effect = lambda *args, **kwargs: datetime(*args, **kwargs)
-            result = steam.get_discount_expiration("123", session=session)
+        offer_date = datetime.now(timezone.utc) + timedelta(days=2)
+        response.text = (
+            '<div class="new-layout">SPECIAL PROMOTION! Offer ends '
+            + offer_date.strftime("%d %B")
+            + '</div>'
+        )
+        result = steam.get_discount_expiration("123", session=session)
         self.assertIsInstance(result, int)
-        self.assertGreater(result, 0)
+        self.assertGreater(result, int(datetime.now(timezone.utc).timestamp()))
 
     def test_non_discounted_game_does_not_fetch_store_page_for_expiration(self):
         session = self.make_session({"123": {"success": True, "data": {
