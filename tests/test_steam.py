@@ -32,6 +32,39 @@ class SteamProviderTests(unittest.TestCase):
             {"appids": "123", "cc": "tw", "l": "tchinese"},
         )
 
+    def test_string_discount_expiration_is_normalized_without_html_fallback(self):
+        for raw, expected in (
+            ("1799999999", 1799999999),
+            ("2027-01-15T12:30:00+00:00", 1800016200),
+        ):
+            with self.subTest(raw=raw):
+                session = self.make_session({"123": {"success": True, "data": {
+                    "name": "Example",
+                    "price_overview": {
+                        "currency": "TWD", "final": 9900, "initial": 19900,
+                        "discount_percent": 50, "discount_expiration": raw,
+                    },
+                }}})
+                expiration = Mock(return_value=1234567890)
+                result = steam.get_price(
+                    "123", session=session, expiration_resolver=expiration
+                )
+                self.assertEqual(result["discount_expiration"], expected)
+                expiration.assert_not_called()
+
+    def test_html_expiration_parser_does_not_depend_on_exact_p_tag(self):
+        session = Mock()
+        response = session.get.return_value
+        response.raise_for_status.return_value = None
+        response.text = '<div class="new-layout">SPECIAL PROMOTION! Offer ends 15 January</div>'
+        with patch("steam.datetime") as mock_datetime:
+            mock_datetime.now.return_value = steam.datetime(2026, 1, 1, tzinfo=steam.timezone.utc)
+            mock_datetime.strptime = datetime.strptime
+            mock_datetime.side_effect = lambda *args, **kwargs: datetime(*args, **kwargs)
+            result = steam.get_discount_expiration("123", session=session)
+        self.assertIsInstance(result, int)
+        self.assertGreater(result, 0)
+
     def test_non_discounted_game_does_not_fetch_store_page_for_expiration(self):
         session = self.make_session({"123": {"success": True, "data": {
             "name": "Example",
