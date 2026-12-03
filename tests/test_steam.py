@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock
 
 import requests
@@ -31,6 +32,40 @@ class SteamProviderTests(unittest.TestCase):
             session.get.call_args.kwargs["params"],
             {"appids": "123", "cc": "tw", "l": "tchinese"},
         )
+
+    def test_string_discount_expiration_is_normalized_without_html_fallback(self):
+        for raw, expected in (
+            ("1799999999", 1799999999),
+            ("2027-01-15T12:30:00+00:00", 1800016200),
+        ):
+            with self.subTest(raw=raw):
+                session = self.make_session({"123": {"success": True, "data": {
+                    "name": "Example",
+                    "price_overview": {
+                        "currency": "TWD", "final": 9900, "initial": 19900,
+                        "discount_percent": 50, "discount_expiration": raw,
+                    },
+                }}})
+                expiration = Mock(return_value=1234567890)
+                result = steam.get_price(
+                    "123", session=session, expiration_resolver=expiration
+                )
+                self.assertEqual(result["discount_expiration"], expected)
+                expiration.assert_not_called()
+
+    def test_html_expiration_parser_does_not_depend_on_exact_p_tag(self):
+        session = Mock()
+        response = session.get.return_value
+        response.raise_for_status.return_value = None
+        offer_date = datetime.now(timezone.utc) + timedelta(days=2)
+        response.text = (
+            '<div class="new-layout">SPECIAL PROMOTION! Offer ends '
+            + offer_date.strftime("%d %B")
+            + '</div>'
+        )
+        result = steam.get_discount_expiration("123", session=session)
+        self.assertIsInstance(result, int)
+        self.assertGreater(result, int(datetime.now(timezone.utc).timestamp()))
 
     def test_non_discounted_game_does_not_fetch_store_page_for_expiration(self):
         session = self.make_session({"123": {"success": True, "data": {

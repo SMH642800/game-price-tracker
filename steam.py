@@ -102,6 +102,19 @@ def get_price(
         raise ValueError(f"Steam API returned out-of-range price fields for {product_id}")
 
     expiration = price.get("discount_expiration")
+    if isinstance(expiration, str):
+        candidate = expiration.strip()
+        if candidate.isdigit():
+            expiration = int(candidate)
+        else:
+            try:
+                parsed = datetime.fromisoformat(candidate.replace("Z", "+00:00"))
+                expiration = (
+                    int(parsed.astimezone(timezone.utc).timestamp())
+                    if parsed.tzinfo is not None else None
+                )
+            except (ValueError, OverflowError, OSError):
+                expiration = None
     if isinstance(expiration, bool) or not isinstance(expiration, int) or expiration <= 0:
         expiration = (
             expiration_resolver(product_id, region)
@@ -183,10 +196,11 @@ def get_discount_expiration(
             timeout=20,
         )
         response.raise_for_status()
+        # Steam has changed the surrounding HTML markup more than once.
+        # Match the visible countdown text rather than depending on one exact
+        # <p> tag/class layout.
         match = re.search(
-            r'<p class="game_purchase_discount_countdown">'
-            r'\s*SPECIAL PROMOTION!\s*Offer ends '
-            r'(\d{1,2}) ([A-Za-z]+)',
+            r'Offer\s+ends\s*:?[\s<]*(\d{1,2})\s+([A-Za-z]+)',
             response.text,
             re.IGNORECASE,
         )
