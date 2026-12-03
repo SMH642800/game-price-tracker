@@ -215,6 +215,33 @@ class NotificationStateTests(unittest.TestCase):
 
 
 
+    def test_steam_expiry_reminder_sends_once_for_same_sale_end(self):
+        self.write_watchlist([{
+            "platform": "steam", "store": "steam", "product_id": "123",
+            "region": "TW", "name": "Example Game",
+        }])
+        expiration = int((main.datetime.now(main.timezone.utc) + main.timedelta(hours=30)).timestamp())
+        state_key = "steam:steam:TW:123"
+        self.state_path.write_text(json.dumps({
+            state_key: {"discount": 50, "final_price": 10.0}
+        }), encoding="utf-8")
+        game = self.discounted_game()
+        game["discount_expiration"] = expiration
+
+        with patch.object(main, "get_steam_price", return_value=game), \\
+             patch.object(main, "send_discord_message") as send:
+            main.main()
+
+        send.assert_called_once()
+        self.assertIn("Steam 特價即將結束提醒", send.call_args.args[0])
+        saved = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved[state_key]["expiry_reminder_sent_for"], str(expiration))
+
+        with patch.object(main, "get_steam_price", return_value=game), \\
+             patch.object(main, "send_discord_message") as send_again:
+            main.main()
+        send_again.assert_not_called()
+
     def test_nintendo_expiry_reminder_sends_once_for_same_sale_end(self):
         self.write_watchlist([{
             "platform": "ns2", "store": "nintendo_eshop", "product_id": "70010000012345",
