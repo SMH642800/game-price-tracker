@@ -228,7 +228,7 @@ class NotificationStateTests(unittest.TestCase):
         game = self.discounted_game()
         game["discount_expiration"] = expiration
 
-        with patch.object(main, "get_steam_price", return_value=game), \\
+        with patch.object(main, "get_steam_price", return_value=game), \
              patch.object(main, "send_discord_message") as send:
             main.main()
 
@@ -237,7 +237,7 @@ class NotificationStateTests(unittest.TestCase):
         saved = json.loads(self.state_path.read_text(encoding="utf-8"))
         self.assertEqual(saved[state_key]["expiry_reminder_sent_for"], str(expiration))
 
-        with patch.object(main, "get_steam_price", return_value=game), \\
+        with patch.object(main, "get_steam_price", return_value=game), \
              patch.object(main, "send_discord_message") as send_again:
             main.main()
         send_again.assert_not_called()
