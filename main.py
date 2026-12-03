@@ -392,6 +392,20 @@ def main():
 
             print(f"Already notified: {game['name']}")
             reminder_marker = due_expiry_reminder_marker(expiration)
+            if platform == "steam":
+                parsed_expiration = parse_expiration_timestamp(expiration)
+                remaining_seconds = (
+                    parsed_expiration - int(datetime.now(timezone.utc).timestamp())
+                    if parsed_expiration is not None else None
+                )
+                print(
+                    f"Steam expiry diagnostic: app_id={product_id}, "
+                    f"raw_expiration={expiration!r}, "
+                    f"parsed_expiration={parsed_expiration!r}, "
+                    f"seconds_remaining={remaining_seconds!r}, "
+                    f"reminder_marker={reminder_marker!r}, "
+                    f"already_sent={previous_state.get('expiry_reminder_sent_for')!r}"
+                )
             if (
                 reminder_marker
                 and previous_state.get("expiry_reminder_sent_for") != reminder_marker

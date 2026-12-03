@@ -200,14 +200,17 @@ def get_discount_expiration(
         # Match the visible countdown text rather than depending on one exact
         # <p> tag/class layout.
         match = re.search(
-            r'Offer\s+ends\s*:?[\s<]*(\d{1,2})\s+([A-Za-z]+)',
+            r'(?:Offer|Sale)\s+ends\s*:?[\s<]*(\d{1,2})\s+([A-Za-z]{3,9})',
             response.text,
             re.IGNORECASE,
         )
         if not match:
             return None
         day = int(match.group(1))
-        month = datetime.strptime(match.group(2), "%B").month
+        try:
+            month = datetime.strptime(match.group(2), "%B").month
+        except ValueError:
+            month = datetime.strptime(match.group(2), "%b").month
         now = datetime.now(timezone.utc)
         expiration = datetime(
             now.year, month, day, 23, 59, 59, tzinfo=timezone.utc

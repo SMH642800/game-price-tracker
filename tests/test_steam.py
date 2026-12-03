@@ -67,6 +67,20 @@ class SteamProviderTests(unittest.TestCase):
         self.assertIsInstance(result, int)
         self.assertGreater(result, int(datetime.now(timezone.utc).timestamp()))
 
+    def test_html_expiration_parser_accepts_sale_ends_and_abbreviated_month(self):
+        session = Mock()
+        response = session.get.return_value
+        response.raise_for_status.return_value = None
+        sale_date = datetime.now(timezone.utc) + timedelta(days=2)
+        response.text = (
+            '<div class="new-layout">Sale ends '
+            + sale_date.strftime("%d %b")
+            + ' @ 10:00pm.</div>'
+        )
+        result = steam.get_discount_expiration("2483190", session=session)
+        self.assertIsInstance(result, int)
+        self.assertGreater(result, int(datetime.now(timezone.utc).timestamp()))
+
     def test_non_discounted_game_does_not_fetch_store_page_for_expiration(self):
         session = self.make_session({"123": {"success": True, "data": {
             "name": "Example",
