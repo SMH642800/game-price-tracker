@@ -2,5 +2,9 @@
   "steam:steam:TW:2638890": {
     "discount": 20,
     "final_price": 1592.0
+  },
+  "steam:steam:TW:2288340": {
+    "discount": 30,
+    "final_price": 1393.0
   }
 }
