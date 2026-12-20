@@ -10,5 +10,9 @@
   "steam:steam:TW:2483190": {
     "discount": 25,
     "final_price": 1492.0
+  },
+  "nintendo:nintendo_eshop:TW:70010000133064": {
+    "discount": 20,
+    "final_price": 1535.0
   }
 }
